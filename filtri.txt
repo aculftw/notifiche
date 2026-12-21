@@ -1,0 +1,29 @@
+# ══════════════════════════════════════════════
+#  FILTRI PER GLI AVVISI IMMEDIATI
+# ══════════════════════════════════════════════
+#
+#  Come si scrive un filtro (una riga = un filtro):
+#
+#     Nome da mostrare: parole da cercare -parole da escludere
+#
+#  • Il nome prima dei due punti compare nell'avviso su Telegram.
+#  • Il prodotto deve contenere TUTTE le parole da cercare.
+#  • Le parole con il trattino davanti (-adattatore) escludono il prodotto.
+#  • Maiuscole, spazi e trattini non contano: dw-3 = DW3 = dw 3
+#  • Le righe che iniziano con # sono note: il bot le ignora.
+#  • Conta l'ordine: vale il primo filtro che corrisponde,
+#    quindi metti prima i filtri più precisi.
+#
+#  Opzioni speciali:
+#  • marca=leica-m   solo prodotti con quel marchio sul sito
+#                    (marchi del sito: leica-m, leica-r, leica-sl, leica-l...)
+#  • tipo=ottica     solo obiettivi (il nome inizia con la focale, es. 35/1.4)
+#  • tipo=corpo      solo macchine (niente obiettivi, mirini, paraluce, ecc.)
+#
+#  Un filtro nuovo vale per i prodotti che escono da quel momento in poi.
+#
+# ══════════════════════════════════════════════
+#
+#  I TUOI FILTRI NON STANNO QUI: sono nascosti nelle impostazioni di GitHub
+#  (Settings > Secrets and variables > Actions > scheda Variables > FILTRI),
+#  così nessuno può vederli. Questo file resta solo come guida.
