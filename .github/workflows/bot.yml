@@ -1,0 +1,72 @@
+name: Bot notifiche
+
+# Il bot lavora dalle 8 alle 20 (ora italiana), un controllo ogni 5 minuti circa.
+#
+# Chi lo fa partire:
+# - cron-job.org (sveglia esterna, affidabile): ogni 5 minuti -> 1 controllo
+# - GitHub stesso (riserva, a volte in ritardo): ogni 10 minuti -> 2 controlli a 5 minuti di distanza
+# - il pulsante "Run workflow" (prova manuale): manda anche un messaggio di prova
+#
+# Fuori orario il bot non manda avvisi: se serve, manda solo il riepilogo serale.
+# I prodotti usciti di notte vengono segnalati alle 8.
+
+on:
+  repository_dispatch:
+    types: [controllo]
+  schedule:
+    # orari in UTC: coprono le 8-20 italiane sia con l'ora solare sia con l'ora legale
+    - cron: "*/10 5-19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bot-notifiche
+  cancel-in-progress: false
+
+jobs:
+  controlla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Controlla le novità
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FILTRI: ${{ vars.FILTRI }}   # filtri nascosti: Settings > Secrets and variables > Actions > Variables
+          ORA_INIZIO: 8
+          ORA_FINE: 20
+        run: |
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+
+          salva() {
+            git add stato.json
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Aggiorna stato"
+              git pull -q --rebase && git push -q || echo "Salvataggio rimandato"
+            fi
+          }
+
+          # avviato da cron-job.org: un solo controllo (la sveglia ripassa tra 5 minuti)
+          if [ "$GITHUB_EVENT_NAME" = "repository_dispatch" ]; then giri="1"; else giri="1 2"; fi
+
+          for giro in $giri; do
+            ora=$((10#$(TZ=Europe/Rome date +%H)))
+            if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && \
+               { [ "$ora" -lt "$ORA_INIZIO" ] || [ "$ora" -ge "$ORA_FINE" ]; }; then
+              echo "Sono le $ora in Italia: fuori orario. Controllo solo il riepilogo serale."
+              SOLO_RIEPILOGO=1 python3 bot.py || echo "Riepilogo non riuscito"
+              salva
+              break
+            fi
+            echo "=== Controllo $giro ==="
+            python3 bot.py || echo "Controllo $giro non riuscito, riprovo al prossimo"
+            salva
+            # il messaggio di prova (avvio manuale) parte solo al primo giro
+            export GITHUB_EVENT_NAME=ripetizione
+            if [ "$giro" = "1" ] && [ "$giri" != "1" ]; then sleep 290; fi
+          done
